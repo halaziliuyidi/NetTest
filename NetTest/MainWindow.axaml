@@ -9,7 +9,8 @@
         x:Class="NetTest.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="网络通信测试工具"
-        MinWidth="1000" MinHeight="600">
+        MinWidth="1000" MinHeight="600"
+        PointerPressed="OnWindowPointerPressed">
 
     <Window.Resources>
         <converters:ProtocolToIndexConverter x:Key="ProtocolToIndexConverter" />
@@ -84,7 +85,13 @@
                     <Button Classes="secondary" Command="{Binding ExportReportCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="💾" />
-                            <TextBlock Text="导出报告" />
+                            <TextBlock Text="导出选中记录" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="secondary" Command="{Binding ExportAllReportsCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="📦" />
+                            <TextBlock Text="导出所有记录" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -218,18 +225,33 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 发送按钮 -->
+                    <!-- 发送/停止按钮 -->
                     <Border Classes="card">
-                        <Button Classes="primary" 
-                                Command="{Binding SendMessageCommand}" 
-                                IsEnabled="{Binding !IsTesting}"
-                                HorizontalAlignment="Stretch" 
-                                Height="50">
-                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-                                <TextBlock Text="🚀" FontSize="16" />
-                                <TextBlock Text="发送消息" FontSize="16" FontWeight="Medium" />
-                            </StackPanel>
-                        </Button>
+                        <Grid>
+                            <!-- 发送按钮 -->
+                            <Button Classes="primary" 
+                                    Command="{Binding SendMessageCommand}" 
+                                    IsVisible="{Binding !IsTesting}"
+                                    HorizontalAlignment="Stretch" 
+                                    Height="50">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                    <TextBlock Text="🚀" FontSize="16" />
+                                    <TextBlock Text="发送消息" FontSize="16" FontWeight="Medium" />
+                                </StackPanel>
+                            </Button>
+                            
+                            <!-- 停止按钮 -->
+                            <Button Classes="secondary" 
+                                    Command="{Binding StopSendingCommand}" 
+                                    IsVisible="{Binding IsTesting}"
+                                    HorizontalAlignment="Stretch" 
+                                    Height="50">
+                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                    <TextBlock Text="⏹️" FontSize="16" />
+                                    <TextBlock Text="停止发送" FontSize="16" FontWeight="Medium" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
                     </Border>
 
                 </StackPanel>
@@ -278,7 +300,6 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
                                         <!-- 状态图标 -->
@@ -299,7 +320,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 
                                                 <TextBlock Grid.Column="0" Text="{Binding Target}" FontWeight="Medium" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Timestamp, StringFormat={}{0:HH:mm:ss}}" 
+                                                <TextBlock Grid.Column="1" Text="{Binding Timestamp, StringFormat={}{0:yyyy-MM-dd HH:mm:ss.fff}}" 
                                                            Opacity="0.7" FontSize="12" />
                                             </Grid>
                                             
@@ -316,14 +337,6 @@
                                                            FontSize="10" Opacity="0.6" />
                                             </StackPanel>
                                         </StackPanel>
-
-                                        <!-- 详情按钮 -->
-                                        <Button Grid.Column="2" Classes="secondary" 
-                                                Command="{Binding $parent[Window].DataContext.ShowDetailCommand}" 
-                                                CommandParameter="{Binding}" 
-                                                VerticalAlignment="Top">
-                                            <TextBlock Text="📋" />
-                                        </Button>
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -351,17 +364,29 @@
                 BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" 
                 Padding="20,12">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 
-                <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" />
                 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="16">
                     <TextBlock Text="{Binding TestResults.Count, StringFormat={}测试: {0}}" 
                                VerticalAlignment="Center" Opacity="0.7" />
                 </StackPanel>
+                
+                <!-- 进度条 -->
+                <ProgressBar Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"
+                             IsVisible="{Binding IsProgressVisible}"
+                             Value="{Binding CurrentProgress}"
+                             Maximum="{Binding TotalProgress}"
+                             Height="4"
+                             Margin="0,8,0,0" />
             </Grid>
         </Border>
     </Grid>

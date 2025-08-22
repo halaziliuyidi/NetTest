@@ -2,6 +2,7 @@ using System;
 using System.Net.Sockets;
 using System.Net;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.IO.Ports;
 using NetTest.Models;
@@ -11,12 +12,12 @@ namespace NetTest.Services
 {
     public interface ICommunicationService
     {
-        Task<TestResult> SendMessageAsync(TestConfiguration config);
+        Task<TestResult> SendMessageAsync(TestConfiguration config, CancellationToken cancellationToken = default, IProgress<int>? progress = null);
     }
 
     public class CommunicationService : ICommunicationService
     {
-        public async Task<TestResult> SendMessageAsync(TestConfiguration config)
+        public async Task<TestResult> SendMessageAsync(TestConfiguration config, CancellationToken cancellationToken = default, IProgress<int>? progress = null)
         {
             var result = new TestResult
             {
@@ -34,13 +35,13 @@ namespace NetTest.Services
                 switch (config.SelectedProtocol)
                 {
                     case ProtocolType.UDP:
-                        await SendUdpMessageAsync(config, result);
+                        await SendUdpMessageAsync(config, result, cancellationToken, progress);
                         break;
                     case ProtocolType.TCP:
-                        await SendTcpMessageAsync(config, result);
+                        await SendTcpMessageAsync(config, result, cancellationToken, progress);
                         break;
                     case ProtocolType.Serial:
-                        await SendSerialMessageAsync(config, result);
+                        await SendSerialMessageAsync(config, result, cancellationToken, progress);
                         break;
                 }
             }
@@ -53,7 +54,7 @@ namespace NetTest.Services
             return result;
         }
 
-        private async Task SendUdpMessageAsync(TestConfiguration config, TestResult result)
+        private async Task SendUdpMessageAsync(TestConfiguration config, TestResult result, CancellationToken cancellationToken, IProgress<int>? progress)
         {
             UdpClient? udpClient = null;
             var details = new StringBuilder();
@@ -80,15 +81,20 @@ namespace NetTest.Services
 
                 for (int i = 0; i < config.SendCount; i++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    
                     try
                     {
                         var sentBytes = await udpClient.SendAsync(data, data.Length, endpoint);
                         successCount++;
-                        details.AppendLine($"第 {i + 1} 次发送成功，发送 {sentBytes} 字节 - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                        details.AppendLine($"第 {i + 1} 次发送成功，发送 {sentBytes} 字节 - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
+                        
+                        // 报告进度
+                        progress?.Report(i + 1);
                         
                         if (i < config.SendCount - 1 && config.SendInterval > 0)
                         {
-                            await Task.Delay(config.SendInterval);
+                            await Task.Delay(config.SendInterval, cancellationToken);
                         }
                     }
                     catch (Exception ex)
@@ -105,7 +111,7 @@ namespace NetTest.Services
                             _ => ex.Message
                         };
                         
-                        errors.AppendLine($"第 {i + 1} 次发送失败: {errorMsg} - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                        errors.AppendLine($"第 {i + 1} 次发送失败: {errorMsg} - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
                         details.AppendLine($"第 {i + 1} 次发送失败: {errorMsg}");
                     }
                 }
@@ -139,7 +145,7 @@ namespace NetTest.Services
             }
         }
 
-        private async Task SendTcpMessageAsync(TestConfiguration config, TestResult result)
+        private async Task SendTcpMessageAsync(TestConfiguration config, TestResult result, CancellationToken cancellationToken, IProgress<int>? progress)
         {
             var data = ConvertMessage(config.Message, config.MessageFormat);
             var successCount = 0;
@@ -148,6 +154,8 @@ namespace NetTest.Services
 
             for (int i = 0; i < config.SendCount; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                
                 TcpClient? tcpClient = null;
                 try
                 {
@@ -174,11 +182,14 @@ namespace NetTest.Services
                     await stream.FlushAsync();
                     
                     successCount++;
-                    details.AppendLine($"第 {i + 1} 次发送成功 - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                    details.AppendLine($"第 {i + 1} 次发送成功 - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
+                    
+                    // 报告进度
+                    progress?.Report(i + 1);
                     
                     if (i < config.SendCount - 1 && config.SendInterval > 0)
                     {
-                        await Task.Delay(config.SendInterval);
+                        await Task.Delay(config.SendInterval, cancellationToken);
                     }
                 }
                 catch (Exception ex)
@@ -197,7 +208,7 @@ namespace NetTest.Services
                         _ => ex.Message
                     };
                     
-                    errors.AppendLine($"第 {i + 1} 次发送失败: {errorMsg} - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                    errors.AppendLine($"第 {i + 1} 次发送失败: {errorMsg} - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
                     details.AppendLine($"第 {i + 1} 次发送失败: {errorMsg}");
                 }
                 finally
@@ -225,7 +236,7 @@ namespace NetTest.Services
             }
         }
 
-        private async Task SendSerialMessageAsync(TestConfiguration config, TestResult result)
+        private async Task SendSerialMessageAsync(TestConfiguration config, TestResult result, CancellationToken cancellationToken, IProgress<int>? progress)
         {
             SerialPort? serialPort = null;
             var details = new StringBuilder();
@@ -245,7 +256,7 @@ namespace NetTest.Services
                 details.AppendLine($"波特率: {config.BaudRate}, 数据位: 8, 停止位: 1, 校验: 无");
                 
                 serialPort.Open();
-                details.AppendLine($"串口打开成功 - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                details.AppendLine($"串口打开成功 - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
 
                 var data = ConvertMessage(config.Message, config.MessageFormat);
                 var successCount = 0;
@@ -253,6 +264,8 @@ namespace NetTest.Services
 
                 for (int i = 0; i < config.SendCount; i++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    
                     try
                     {
                         if (!serialPort.IsOpen)
@@ -263,19 +276,22 @@ namespace NetTest.Services
                         if (config.MessageFormat == MessageFormat.HEX)
                         {
                             serialPort.Write(data, 0, data.Length);
-                            details.AppendLine($"第 {i + 1} 次发送成功 (HEX: {BitConverter.ToString(data)}) - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                            details.AppendLine($"第 {i + 1} 次发送成功 (HEX: {BitConverter.ToString(data)}) - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
                         }
                         else
                         {
                             serialPort.Write(config.Message);
-                            details.AppendLine($"第 {i + 1} 次发送成功 (ASCII: {config.Message}) - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                            details.AppendLine($"第 {i + 1} 次发送成功 (ASCII: {config.Message}) - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
                         }
                         
                         successCount++;
                         
+                        // 报告进度
+                        progress?.Report(i + 1);
+                        
                         if (i < config.SendCount - 1 && config.SendInterval > 0)
                         {
-                            await Task.Delay(config.SendInterval);
+                            await Task.Delay(config.SendInterval, cancellationToken);
                         }
                     }
                     catch (Exception ex)
@@ -288,7 +304,7 @@ namespace NetTest.Services
                             _ => ex.Message
                         };
                         
-                        errors.AppendLine($"第 {i + 1} 次发送失败: {errorMsg} - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                        errors.AppendLine($"第 {i + 1} 次发送失败: {errorMsg} - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
                         details.AppendLine($"第 {i + 1} 次发送失败: {errorMsg}");
                     }
                 }
@@ -322,7 +338,7 @@ namespace NetTest.Services
                 
                 result.Status = TestStatus.Failed;
                 result.DetailedInfo = $"{errorMsg}\n尝试详情:\n{details}";
-                details.AppendLine($"串口打开失败: {errorMsg} - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                details.AppendLine($"串口打开失败: {errorMsg} - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
             }
             finally
             {
@@ -331,7 +347,7 @@ namespace NetTest.Services
                     if (serialPort?.IsOpen == true)
                     {
                         serialPort.Close();
-                        details.AppendLine($"串口已关闭 - 时间: {DateTime.Now:HH:mm:ss.fff}");
+                        details.AppendLine($"串口已关闭 - 时间: {DateTime.Now:yyyy-MM-dd HH:mm:ss.ffffff}");
                     }
                 }
                 catch (Exception ex)
