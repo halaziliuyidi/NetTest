@@ -1,0 +1,368 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:NetTest.ViewModels"
+        xmlns:models="using:NetTest.Models"
+        xmlns:converters="using:NetTest.Converters"
+        mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
+        x:Class="NetTest.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="网络通信测试工具"
+        MinWidth="1000" MinHeight="600">
+
+    <Window.Resources>
+        <converters:ProtocolToIndexConverter x:Key="ProtocolToIndexConverter" />
+        <converters:SerialProtocolToIndexConverter x:Key="SerialProtocolToIndexConverter" />
+        <converters:MessageFormatToIndexConverter x:Key="MessageFormatToIndexConverter" />
+        <converters:ProtocolEqualityConverter x:Key="ProtocolEqualityConverter" />
+    </Window.Resources>
+
+    <Window.Styles>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="#F8F9FA" />
+            <Setter Property="BorderBrush" Value="#E5E7EB" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Margin" Value="8" />
+        </Style>
+        
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#3B82F6" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderBrush" Value="#3B82F6" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="#F3F4F6" />
+            <Setter Property="Foreground" Value="#374151" />
+            <Setter Property="BorderBrush" Value="#D1D5DB" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+    </Window.Styles>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 标题栏 -->
+        <Border Grid.Row="0" Background="#EFF6FF" 
+                BorderBrush="#E5E7EB" BorderThickness="0,0,0,1" Padding="20,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                
+                <StackPanel Grid.Column="0" Orientation="Vertical">
+                    <TextBlock Text="网络通信测试工具" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="支持 UDP、TCP 和串口通信协议的综合测试平台" 
+                               FontSize="12" Opacity="0.7" />
+                </StackPanel>
+                
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                    <Button Classes="secondary" Command="{Binding ImportReportCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="📂" />
+                            <TextBlock Text="导入报告" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="secondary" Command="{Binding ExportReportCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="💾" />
+                            <TextBlock Text="导出报告" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 主内容区域 -->
+        <Grid Grid.Row="1" Margin="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧配置面板 -->
+            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="8">
+                    
+                    <!-- 协议选择 -->
+                    <Border Classes="card">
+                        <StackPanel>
+                            <TextBlock Classes="title" Text="协议配置" />
+                            <TextBlock Text="通信协议" FontWeight="Medium" Margin="0,0,0,8" />
+                            <ComboBox SelectedIndex="{Binding Configuration.SelectedProtocol, Converter={StaticResource ProtocolToIndexConverter}}" Width="300" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="UDP 协议" Tag="UDP" />
+                                <ComboBoxItem Content="TCP 协议" Tag="TCP" />
+                                <ComboBoxItem Content="串口协议" Tag="Serial" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 网络配置 -->
+                    <Border Classes="card" IsVisible="{Binding Configuration.SelectedProtocol, Converter={StaticResource ProtocolEqualityConverter}, ConverterParameter={x:Static models:ProtocolType.UDP}}">
+                        <StackPanel>
+                            <TextBlock Classes="title" Text="网络配置 (UDP)" />
+                            
+                            <TextBlock Text="目标 IP 地址" />
+                            <TextBox Text="{Binding Configuration.TargetIp}" Watermark="例如: 192.168.1.100" Margin="0,4,0,12" />
+                            
+                            <TextBlock Text="端口号" />
+                            <NumericUpDown Value="{Binding Configuration.Port}" Minimum="1" Maximum="65535" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card" IsVisible="{Binding Configuration.SelectedProtocol, Converter={StaticResource ProtocolEqualityConverter}, ConverterParameter={x:Static models:ProtocolType.TCP}}">
+                        <StackPanel>
+                            <TextBlock Classes="title" Text="网络配置 (TCP)" />
+                            
+                            <TextBlock Text="目标 IP 地址" />
+                            <TextBox Text="{Binding Configuration.TargetIp}" Watermark="例如: 192.168.1.100" Margin="0,4,0,12" />
+                            
+                            <TextBlock Text="端口号" />
+                            <NumericUpDown Value="{Binding Configuration.Port}" Minimum="1" Maximum="65535" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 串口配置 -->
+                    <Border Classes="card" IsVisible="{Binding Configuration.SelectedProtocol, Converter={StaticResource ProtocolEqualityConverter}, ConverterParameter={x:Static models:ProtocolType.Serial}}">
+                        <StackPanel>
+                            <TextBlock Classes="title" Text="串口配置" />
+                            
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="串口号" />
+                                    <ComboBox ItemsSource="{Binding Configuration.AvailableComPorts}" 
+                                              SelectedItem="{Binding Configuration.SelectedComPort}" 
+                                              Margin="0,4,0,12" />
+                                </StackPanel>
+                                
+                                <Button Grid.Column="1" Command="{Binding RefreshComPortsCommand}" 
+                                        VerticalAlignment="Bottom" Margin="8,0,0,12">
+                                    <TextBlock Text="🔄" />
+                                </Button>
+                            </Grid>
+                            
+                            <TextBlock Text="波特率" />
+                            <ComboBox ItemsSource="{Binding Configuration.AvailableBaudRates}" 
+                                      SelectedItem="{Binding Configuration.BaudRate}" 
+                                      Margin="0,4,0,12" />
+                            
+                            <TextBlock Text="串口协议" />
+                            <ComboBox SelectedIndex="{Binding Configuration.SerialProtocol, Converter={StaticResource SerialProtocolToIndexConverter}}" Margin="0,4,0,0">
+                                <ComboBoxItem Content="RS232" />
+                                <ComboBoxItem Content="RS485" />
+                                <ComboBoxItem Content="RS422" />
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 消息配置 -->
+                    <Border Classes="card">
+                        <StackPanel>
+                            <TextBlock Classes="title" Text="消息配置" />
+                            
+                            <TextBlock Text="消息格式" />
+                            <ComboBox SelectedIndex="{Binding Configuration.MessageFormat, Converter={StaticResource MessageFormatToIndexConverter}}" Margin="0,4,0,12">
+                                <ComboBoxItem Content="ASCII 文本" />
+                                <ComboBoxItem Content="HEX 十六进制" />
+                            </ComboBox>
+                            
+                            <TextBlock Text="消息内容" />
+                            <TextBox Text="{Binding Configuration.Message}" 
+                                     AcceptsReturn="True" 
+                                     Height="100" 
+                                     TextWrapping="Wrap" 
+                                     Watermark="请输入要发送的消息..." 
+                                     Margin="0,4,0,12" />
+                            
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                
+                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="发送次数" />
+                                    <NumericUpDown Value="{Binding Configuration.SendCount}" 
+                                                   Minimum="1" Maximum="10000" Margin="0,4,0,0" />
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="间隔(ms)" />
+                                    <NumericUpDown Value="{Binding Configuration.SendInterval}" 
+                                                   Minimum="0" Maximum="60000" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 发送按钮 -->
+                    <Border Classes="card">
+                        <Button Classes="primary" 
+                                Command="{Binding SendMessageCommand}" 
+                                IsEnabled="{Binding !IsTesting}"
+                                HorizontalAlignment="Stretch" 
+                                Height="50">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                <TextBlock Text="🚀" FontSize="16" />
+                                <TextBlock Text="发送消息" FontSize="16" FontWeight="Medium" />
+                            </StackPanel>
+                        </Button>
+                    </Border>
+
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 右侧结果面板 -->
+            <Border Grid.Column="1" Classes="card" Margin="8,0,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 结果标题栏 -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Classes="title" Text="测试结果" />
+                            <TextBlock Text="{Binding TestResults.Count, StringFormat={}共 {0} 条记录}" 
+                                       Opacity="0.7" Margin="0,-8,0,0" />
+                        </StackPanel>
+                        
+                        <Button Grid.Column="1" Classes="secondary" Command="{Binding ClearResultsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="🗑️" />
+                                <TextBlock Text="清空" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- 结果列表 -->
+                    <ListBox Grid.Row="1" ItemsSource="{Binding TestResults}" 
+                             SelectedItem="{Binding SelectedTestResult}" 
+                             Margin="0,12,0,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:TestResult">
+                                <Border Background="Transparent" Padding="12" Margin="0,2" 
+                                        CornerRadius="6" BorderThickness="1" 
+                                        BorderBrush="#E5E7EB">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- 状态图标 -->
+                                        <Border Grid.Column="0" Width="32" Height="32" CornerRadius="16" 
+                                                Background="{Binding Status, Converter={x:Static converters:StatusToBrushConverter.Instance}}" 
+                                                Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Status, Converter={x:Static converters:StatusToIconConverter.Instance}}" 
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" 
+                                                       Foreground="White" FontWeight="Bold" />
+                                        </Border>
+
+                                        <!-- 主要信息 -->
+                                        <StackPanel Grid.Column="1">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                
+                                                <TextBlock Grid.Column="0" Text="{Binding Target}" FontWeight="Medium" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Timestamp, StringFormat={}{0:HH:mm:ss}}" 
+                                                           Opacity="0.7" FontSize="12" />
+                                            </Grid>
+                                            
+                                            <TextBlock Text="{Binding ShortMessage}" 
+                                                       Opacity="0.8" FontSize="12" 
+                                                       Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                            
+                                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                                <TextBlock Text="{Binding Protocol}" 
+                                                           FontSize="10" Opacity="0.6" />
+                                                <TextBlock Text="{Binding Format}" 
+                                                           FontSize="10" Opacity="0.6" />
+                                                <TextBlock Text="{Binding SendCount, StringFormat={}x{0}}" 
+                                                           FontSize="10" Opacity="0.6" />
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <!-- 详情按钮 -->
+                                        <Button Grid.Column="2" Classes="secondary" 
+                                                Command="{Binding $parent[Window].DataContext.ShowDetailCommand}" 
+                                                CommandParameter="{Binding}" 
+                                                VerticalAlignment="Top">
+                                            <TextBlock Text="📋" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- 详情面板 -->
+                    <Border Grid.Row="2" Background="#F9FAFB" 
+                            BorderBrush="#E5E7EB" 
+                            BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,12,0,0">
+                        <ScrollViewer MaxHeight="200" VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <TextBlock Text="详细信息" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                <TextBlock Text="{Binding SelectedTestResult.DetailedInfo}" 
+                                           TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 状态栏 -->
+        <Border Grid.Row="2" Background="#F8F9FA" 
+                BorderBrush="#E5E7EB" BorderThickness="0,1,0,0" 
+                Padding="20,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                
+                <TextBlock Grid.Column="0" Text="{Binding StatusMessage}" VerticalAlignment="Center" />
+                
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                    <TextBlock Text="{Binding TestResults.Count, StringFormat={}测试: {0}}" 
+                               VerticalAlignment="Center" Opacity="0.7" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
